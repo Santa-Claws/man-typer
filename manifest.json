@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "man-typer",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Types clipboard text with natural timing and optional self-corrected typos.",
   "background": {
     "service_worker": "background.js",

@@ -147,7 +147,7 @@ test('opt-in effects are reproducible and steady ignores them', () => {
 test('every bundled substitute restores both lowercase and initial-capital source words', () => {
   const settings = { previewRate: 1, minDelayMs: 5, maxDelayMs: 5 };
   const entries = Object.entries(WORD_PREVIEWS);
-  assert.ok(entries.length >= 800);
+  assert.ok(entries.length >= 2000);
   const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
   for (const [source, substitute] of entries) {
     assert.match(source, /^[a-z]+$/);
@@ -197,4 +197,17 @@ test('preview rate rounds to whole words and is capped by dictionary matches', (
   assert.equal(count(0.01), 0);
   assert.equal(count(0.33), 1);
   assert.equal(count(1), 1);
+});
+
+
+test('common occupations, past-tense verbs, and plurals can all trigger previews', () => {
+  const text = 'The actor began writing during her career. She raised children and later retired. Her private records survived.';
+  const actions = createTypingPlan(text, { previewRate: 1, seed: 'biography' });
+  const substitutes = actions.flatMap((action, index) => action.type === 'backspace'
+    ? [replay(actions.slice(0, index)).slice(-action.count)] : []);
+  assert.deepEqual(substitutes, [
+    'performer', 'started', 'composing', 'profession', 'reared', 'offspring',
+    'afterward', 'withdrew', 'personal', 'accounts', 'endured',
+  ]);
+  assert.equal(replay(actions), text);
 });
