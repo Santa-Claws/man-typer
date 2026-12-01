@@ -21,8 +21,12 @@ const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 // A headless popup page cannot grant activeTab through the toolbar button.
 manifest.host_permissions = ['http://127.0.0.1/*'];
 await writeFile(manifestPath, JSON.stringify(manifest));
-const server = createServer((_request, response) => {
+const server = createServer((request, response) => {
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (request.url === '/embedded') {
+    response.end('<!doctype html><iframe srcdoc="<textarea autofocus></textarea>"></iframe>');
+    return;
+  }
   response.end('<!doctype html><textarea autofocus>prefix: </textarea><script>document.querySelector("textarea").setSelectionRange(8, 8)</script>');
 });
 server.listen(0, '127.0.0.1');
@@ -159,7 +163,12 @@ try {
   await evaluate(tab, 'document.querySelector("textarea").remove()');
   await send('start-typing', 'no target');
   assert.match((await finish()).error, /Focus an editable field/);
-  console.log('Chromium integration passed: settings, focus, Unicode, correction, cancellation, restart, CRLF normalization and missing target.');
+  await tab('Page.navigate', { url: new URL('embedded', fixture).href });
+  await until(() => evaluate(tab, 'document.activeElement?.localName === "iframe"'), 'focused iframe');
+  await send('start-typing', 'Embedded 👩🏽‍💻');
+  assert.equal((await finish()).error, undefined);
+  assert.equal(await evaluate(tab, 'document.querySelector("iframe").contentDocument.querySelector("textarea").value'), 'Embedded 👩🏽‍💻');
+  console.log('Chromium integration passed: settings, focus, Unicode, correction, cancellation, restart, CRLF normalization, missing target and embedded editor.');
 } finally {
   sockets.forEach(socket => socket.close());
   if (browser.pid && browser.exitCode === null && browser.signalCode === null) {

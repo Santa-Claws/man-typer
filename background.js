@@ -4,6 +4,7 @@ import { playTypingPlan, wait } from './src/playback.js';
 const tasks = new Map();
 const errors = new Map();
 const noTarget = 'Focus an editable field, then try again.';
+const inaccessible = 'Chrome could not access this page. Try an editable field on a regular webpage.';
 const failed = 'Typing ended early. Check the destination text before starting again.';
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -51,10 +52,10 @@ async function runTyping(tabId, task, previous, text) {
     const { settings = {} } = await chrome.storage.local.get('settings');
     await wait(100, signal);
     if (signal.aborted) return;
-    const focused = await restoreTypingFocus(tabId);
+    const focusError = await restoreTypingFocus(tabId);
     if (signal.aborted) return;
-    if (!focused) {
-      errors.set(tabId, noTarget);
+    if (focusError) {
+      errors.set(tabId, focusError);
       return;
     }
     await chrome.debugger.attach(target, '1.3');
@@ -83,7 +84,11 @@ async function restoreTypingFocus(tabId) {
     target: { tabId },
     func: () => {
       const selector = 'input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"]), textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
-      const target = document.querySelector('[data-man-typer-target]') || document.activeElement?.closest(selector);
+      // Embedded and canvas editors can already have focus without exposing
+      // a top-level editable element. Let Chrome route input to that focus.
+      const active = document.activeElement;
+      if (active?.matches('iframe, canvas, [role="textbox"]:not([aria-readonly="true"])')) return true;
+      const target = active?.closest(selector) || document.querySelector('[data-man-typer-target]');
       if (!(target instanceof HTMLElement) || !target.matches(selector) || target.matches(':disabled, [readonly]')) {
         return false;
       }
@@ -91,8 +96,9 @@ async function restoreTypingFocus(tabId) {
       target.removeAttribute('data-man-typer-target');
       return document.activeElement === target || target.contains(document.activeElement);
     },
-  });
-  return frame?.result === true;
+  }).catch(() => []);
+  if (!frame) return inaccessible;
+  return frame.result === true ? undefined : noTarget;
 }
 
 function stopTyping(tabId) {
