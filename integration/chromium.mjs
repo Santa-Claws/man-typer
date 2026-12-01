@@ -170,9 +170,16 @@ try {
 
   const previewText = 'An abundant test. Next.';
   await configure({
-    seed: '52', minDelayMs: 5, maxDelayMs: 5, previewRate: 0.18, extendedSentencePauses: true,
+    seed: '6', minDelayMs: 5, maxDelayMs: 5, previewRate: 0.33, extendedSentencePauses: true,
   });
-  await evaluate(tab, 'document.querySelector("textarea").value = ""');
+  await evaluate(tab, `(() => {
+    const editor = document.querySelector('textarea');
+    editor.value = '';
+    window.editHistory = [];
+    editor.addEventListener('input', event => {
+      window.editHistory.push({ value: editor.value, type: event.inputType, at: performance.now() });
+    });
+  })()`);
   await send('start-typing', previewText);
   await until(async () => (await value()) === 'An plentiful', 'temporary substitute from the expanded table');
   await until(async () => (await value()) === 'An abundant test. ', 'restored word and pending sentence pause');
@@ -180,6 +187,23 @@ try {
   assert.equal((await finish()).error, undefined);
   assert.ok(performance.now() - pauseObservedAt >= 1400, 'next sentence should wait through the extended pause');
   assert.equal(await value(), previewText);
+
+  const edits = await evaluate(tab, 'window.editHistory');
+  const lastErase = edits.findIndex(edit => edit.type === 'deleteContentBackward' && edit.value === 'An ');
+  assert.ok(lastErase >= 0, 'substitute should be completely erased before restoration');
+  assert.ok(edits[lastErase + 1].at - edits[lastErase].at >= 150, 'restoration should wait after erasing');
+
+  const rateText = 'We begin a quick review and finish it today.';
+  await configure({ seed: '33-percent', minDelayMs: 5, maxDelayMs: 5, pauseIntensity: 0, previewRate: 0.33 });
+  await evaluate(tab, 'document.querySelector("textarea").value = ""; window.editHistory = []');
+  await send('start-typing', rateText);
+  assert.equal((await finish()).error, undefined);
+  assert.equal(await value(), rateText);
+  const rateEdits = await evaluate(tab, 'window.editHistory');
+  const previews = rateEdits.filter((edit, index) =>
+    edit.type === 'deleteContentBackward' && rateEdits[index - 1]?.type !== 'deleteContentBackward',
+  );
+  assert.equal(previews.length, 3, '33% should preview three of the nine words');
 
   await evaluate(tab, 'document.querySelector("textarea").remove()');
   await send('start-typing', 'no target');

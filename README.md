@@ -36,7 +36,7 @@ This extension works in **Google Chrome** and **Microsoft Edge**. You do not nee
 - **Steady** uses a fixed interval with no corrections or extra pauses.
 - **Repeatable timing seed** reproduces the planned timing and any corrections for the same text and settings.
 - **Occasional long sentence pauses** adds a longer wait between some sentences.
-- **Word preview rate** sets how often an eligible word briefly shows a substitute before Man-Typer restores the clipboard word. Set it to 0% to turn previews off. Stop can leave a preview visible.
+- **Word preview rate** targets a share of all words for temporary substitution, limited by how many words match the dictionary. Set it to 0% to turn previews off. Stop can leave a preview visible.
 - **Typo rate** defaults to zero on new installs. With corrections enabled, Man-Typer briefly enters an altered ASCII word and corrects its suffix.
 
 Select a profile, adjust its delay bounds if desired, then click **Save settings**. Clipboard text and settings stay in the browser. If you stop partway through, the destination keeps the edits already sent.

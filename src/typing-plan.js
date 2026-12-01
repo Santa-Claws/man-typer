@@ -40,18 +40,31 @@ function* planEdits(text, settings, random) {
     yield* inserts(segmentText(text));
     return;
   }
-  let previousUnit;
-  for (const { units, word } of analyzeText(text)) {
-    const original = word ? units.join('') : '';
-    const preview = allowPreviews && previousUnit === ' ' ? wordPreview(original) : null;
-    previousUnit = units.at(-1);
-    if (preview && random() < settings.previewRate) {
+  let words = 0;
+  let candidatesRemaining = 0;
+  if (allowPreviews) {
+    for (const { word, preview } of findPreviewCandidates(text)) {
+      if (word) words += 1;
+      if (preview) candidatesRemaining += 1;
+    }
+  }
+
+  let previewsRemaining = Math.min(candidatesRemaining, Math.round(words * settings.previewRate));
+  const tokens = previewsRemaining > 0 ? findPreviewCandidates(text) : analyzeText(text);
+  for (const { units, word, preview } of tokens) {
+    // Reserve the remaining preview slots across the remaining candidates.
+    const selected = preview && previewsRemaining > 0 && random() * candidatesRemaining < previewsRemaining;
+    if (preview) candidatesRemaining -= 1;
+    if (selected) {
+      previewsRemaining -= 1;
       yield* inserts(preview);
       yield { type: 'pause', durationMs: randomInt(450, 1100, random) };
       yield { type: 'backspace', count: preview.length };
+      yield { type: 'pause', durationMs: randomInt(150, 300, random) };
       yield* inserts(units);
       continue;
     }
+    const original = word && allowCorrections ? units.join('') : '';
     const mistake = allowCorrections && /^[A-Za-z]{3,}$/.test(original) && random() < settings.typoRate
       ? makeMistake(original, random)
       : null;
@@ -68,6 +81,16 @@ function* planEdits(text, settings, random) {
       }
     }
     yield* inserts(units.slice(prefix));
+  }
+}
+
+function* findPreviewCandidates(text) {
+  let previousUnit;
+  for (const token of analyzeText(text)) {
+    // Only erase words that follow a space this run has already inserted.
+    const preview = token.word && previousUnit === ' ' ? wordPreview(token.units.join('')) : null;
+    previousUnit = token.units.at(-1);
+    yield { ...token, preview };
   }
 }
 

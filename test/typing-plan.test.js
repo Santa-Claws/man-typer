@@ -121,6 +121,7 @@ test('a preview types the substitute, waits, and erases it before restoring the 
   const previews = plan.flatMap((action, index) => {
     if (action.type !== 'backspace') return [];
     assert.equal(plan[index - 1].durationMs, 450);
+    assert.deepEqual(plan[index + 1], { type: 'pause', durationMs: 150 });
     return [replay(plan.slice(0, index)).slice(-action.count)];
   });
   assert.deepEqual(previews, ['rapid', 'Calm']);
@@ -144,7 +145,7 @@ test('opt-in effects are reproducible and steady ignores them', () => {
 
 
 test('every bundled substitute restores both lowercase and initial-capital source words', () => {
-  const settings = { previewRate: 0.18, minDelayMs: 5, maxDelayMs: 5 };
+  const settings = { previewRate: 1, minDelayMs: 5, maxDelayMs: 5 };
   const entries = Object.entries(WORD_PREVIEWS);
   assert.ok(entries.length >= 800);
   const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
@@ -176,12 +177,24 @@ test('preview rate clamps to the slider range and preserves saved preview settin
   assert.equal(normalizeSettings({ previewRate: 2 }).previewRate, 1);
 });
 
-test('preview rate controls the probability independently of the typo rate', () => {
-  const text = 'A quick test.';
-  const hasPreview = (previewRate, draw) => createTypingPlan(text, { previewRate }, () => draw)
-    .some(action => action.type === 'backspace');
-  assert.equal(hasPreview(0, 0), false);
-  assert.equal(hasPreview(0.6, 0.59), true);
-  assert.equal(hasPreview(0.6, 0.6), false);
-  assert.equal(hasPreview(1, 0.99), true);
+test('preview rate targets all words, with choices sampled across seeds', () => {
+  const text = 'We should begin the quick review and finish with a simple reply for the entire group.';
+  const outputs = new Set();
+  for (let seed = 0; seed < 32; seed += 1) {
+    const actions = createTypingPlan(text, { previewRate: 0.33, seed });
+    assert.equal(actions.filter(action => action.type === 'backspace').length, 5);
+    assert.equal(replay(actions), text);
+    outputs.add(JSON.stringify(actions.filter(action => action.type !== 'pause')));
+  }
+  assert.ok(outputs.size > 1);
+});
+
+test('preview rate rounds to whole words and is capped by dictionary matches', () => {
+  const text = 'The quick qzx qzx qzx qzx qzx qzx qzx';
+  const count = (previewRate) => createTypingPlan(text, { previewRate, seed: 0 })
+    .filter(action => action.type === 'backspace').length;
+  assert.equal(count(0), 0);
+  assert.equal(count(0.01), 0);
+  assert.equal(count(0.33), 1);
+  assert.equal(count(1), 1);
 });

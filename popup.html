@@ -30,7 +30,7 @@
         <label>Pause intensity <select id="pauseIntensity"><option value="0">None</option><option value="0.5">Light</option><option value="1">Normal</option><option value="2">Pronounced</option><option value="3">Very pronounced</option></select></label>
         <label class="switch-row"><span>Occasional long sentence pauses</span><input id="extendedSentencePauses" type="checkbox"></label>
         <label>Word preview rate <output id="previewRateValue" for="previewRate"></output><input id="previewRate" type="range" min="0" max="1" step="0.01" aria-label="Word preview rate" aria-describedby="previewHint"></label>
-        <p class="intro setting-hint" id="previewHint">Briefly types a substitute, then restores the clipboard word. Stopping mid-edit can leave the substitute visible.</p>
+        <p class="intro setting-hint" id="previewHint">Targets a share of all words. Text with fewer dictionary matches may fall short. Stopping mid-edit can leave the substitute visible.</p>
         <label>Repeatable timing seed (optional)<input id="seed" type="text" autocomplete="off" spellcheck="false"></label>
         <button type="submit">Save settings</button>
         <p id="status" role="status"></p>
