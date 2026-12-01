@@ -165,14 +165,14 @@ try {
   assert.equal((await finish()).error, undefined);
   assert.equal(await value(), 'line 1\nline 2');
 
-  const previewText = 'A quick test. Next.';
+  const previewText = 'An abundant test. Next.';
   await configure({
-    seed: '0', minDelayMs: 5, maxDelayMs: 5, previewWordChanges: true, extendedSentencePauses: true,
+    seed: '52', minDelayMs: 5, maxDelayMs: 5, previewWordChanges: true, extendedSentencePauses: true,
   });
   await evaluate(tab, 'document.querySelector("textarea").value = ""');
   await send('start-typing', previewText);
-  await until(async () => (await value()) === 'A rapid', 'temporary substitute');
-  await until(async () => (await value()) === 'A quick test. ', 'restored word and pending sentence pause');
+  await until(async () => (await value()) === 'An plentiful', 'temporary substitute from the expanded table');
+  await until(async () => (await value()) === 'An abundant test. ', 'restored word and pending sentence pause');
   const pauseObservedAt = performance.now();
   assert.equal((await finish()).error, undefined);
   assert.ok(performance.now() - pauseObservedAt >= 1400, 'next sentence should wait through the extended pause');

@@ -1,5 +1,6 @@
 import { analyzeText, createBoundaryTracker, segmentText } from './text-analysis.js';
 import { createRhythm, normalizeSettings, seededRandom } from './typing-rhythm.js';
+import { wordPreview } from './word-previews.js';
 
 export { DEFAULT_SETTINGS, normalizeSettings } from './typing-rhythm.js';
 
@@ -9,13 +10,6 @@ const KEY_NEIGHBORS = {
   m: 'njk', n: 'bhjm', o: 'ipkl', p: 'ol', q: 'wa', r: 'etdf', s: 'awedxz',
   t: 'ryfg', u: 'yihj', v: 'cfgb', w: 'qase', x: 'zsdc', y: 'tugh', z: 'asx',
 };
-
-// Local English examples for previewing a temporary substitution.
-const WORD_PREVIEWS = new Map(Object.entries({
-  begin: 'start', calm: 'quiet', clear: 'plain', close: 'shut',
-  finish: 'complete', help: 'assist', large: 'big', quick: 'rapid',
-  quiet: 'calm', small: 'little', start: 'begin', simple: 'straightforward',
-}));
 
 export function createTypingPlan(text, rawSettings = {}, random) {
   return [...iterateTypingPlan(text, rawSettings, random)];
@@ -75,14 +69,6 @@ function* planEdits(text, settings, random) {
     }
     yield* inserts(units.slice(prefix));
   }
-}
-
-function wordPreview(original) {
-  const replacement = WORD_PREVIEWS.get(original.toLowerCase());
-  if (!replacement) return null;
-  if (/^[a-z]+$/.test(original)) return replacement;
-  if (/^[A-Z][a-z]+$/.test(original)) return replacement[0].toUpperCase() + replacement.slice(1);
-  return null;
 }
 
 function* inserts(units) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTypingPlan, iterateTypingPlan, normalizeSettings } from '../src/typing-plan.js';
+import { WORD_PREVIEWS, wordPreview } from '../src/word-previews.js';
 
 function replay(actions) {
   let result = '';
@@ -139,4 +140,28 @@ test('opt-in effects are reproducible and steady ignores them', () => {
     createTypingPlan(text, { ...settings, profile: 'steady' }, () => 0),
     createTypingPlan(text, { profile: 'steady' }),
   );
+});
+
+
+test('every bundled substitute restores both lowercase and initial-capital source words', () => {
+  const settings = { previewWordChanges: true, minDelayMs: 5, maxDelayMs: 5 };
+  const entries = Object.entries(WORD_PREVIEWS);
+  assert.ok(entries.length >= 800);
+  const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
+  for (const [source, substitute] of entries) {
+    assert.match(source, /^[a-z]+$/);
+    assert.match(substitute, /^[a-z]+$/);
+    assert.notEqual(source, substitute);
+    for (const [word, expected] of [[source, substitute], [capitalize(source), capitalize(substitute)]]) {
+      const text = `© ${word}. 👩🏽‍💻`;
+      const actions = createTypingPlan(text, settings, () => 0);
+      const erase = actions.findIndex(action => action.type === 'backspace');
+      assert.ok(erase > 0, `missing preview for ${word}`);
+      assert.equal(replay(actions.slice(0, erase)), `© ${expected}`);
+      assert.equal(actions[erase].count, expected.length);
+      assert.equal(replay(actions), text);
+    }
+  }
+  assert.equal(wordPreview('QUICK'), null);
+  assert.equal(wordPreview('constructor'), null);
 });
