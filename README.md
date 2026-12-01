@@ -1,6 +1,6 @@
 # man-typer
 
-A local-only Chrome/Chromium extension that types clipboard text with natural timing and optional, self-corrected typos. The final text always exactly matches the clipboard.
+A local-only Chrome/Chromium extension that types clipboard text with natural timing and optional, self-corrected typos. It preserves the original text in its typing plan. The destination may apply its own formatting or input rules.
 
 ## Install it (the easy way)
 
@@ -27,23 +27,29 @@ This extension works in **Google Chrome** and **Microsoft Edge**. You do not nee
 - After installing or updating, go back to the page where you want to type and refresh it once.
 - Make sure you copied some text first, then click inside a normal text box before pressing **Start typing**.
 - Try it in a simple text box on a normal website first. Password boxes, payment forms, browser pages such as `chrome://...`, and some work/school websites may block extensions from typing for safety.
-- When Chrome asks to allow the extension to debug the page, allow it. That permission is how man-typer types one character at a time.
+- When Chrome asks to allow the extension to debug the page, allow it. That permission lets man-typer send text to the focused editor.
 
-## What it does
+## Typing settings
 
-- Types clipboard content with variable key delays and longer punctuation pauses.
-- Optionally makes nearby-key substitutions, omissions, duplicated characters, and transpositions within words.
-- Pauses, backspaces the transient mistake, then retypes the correct word.
-- Preserves the exact clipboard contents after completion, including Unicode, whitespace, punctuation, and line breaks.
-- Keeps all text and settings in the browser; it has no network requests or analytics.
+- **Balanced** varies the pace across runs of text and gives sentence and paragraph breaks longer waits.
+- **Deliberate** uses a slower pace with similar structural pauses.
+- **Steady** uses a fixed interval with no corrections or extra pauses.
+- **Repeatable timing seed** reproduces the planned timing and any corrections for the same text and settings.
+- **Typo rate** defaults to zero on new installs. With corrections enabled, Man-Typer briefly enters an altered ASCII word and corrects its suffix.
+
+Select a profile, adjust its delay bounds if desired, then click **Save settings**. Clipboard text and settings stay in the browser. If you stop partway through, the destination keeps the edits already sent.
 
 ## Development
 
-Run the planner tests with:
+Use Node 22 or later. The Chromium check also requires a local Chromium install.
 
 ```sh
 npm test
+npm run test:chromium
+npm run bench
 ```
+
+See the [behavioral engine notes](docs/behavioral-engine.md) for research, configuration, benchmark results, and editor limitations.
 
 ## Permissions
 

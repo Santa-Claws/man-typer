@@ -1,9 +1,10 @@
 const TARGET_ATTRIBUTE = 'data-man-typer-target';
 const EDITABLE_SELECTOR = [
-  'input:not([type="button"]):not([type="checkbox"]):not([type="radio"])',
+  'input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"])',
   'textarea',
   '[contenteditable="true"]',
   '[contenteditable=""]',
+  '[contenteditable="plaintext-only"]',
 ].join(', ');
 
 document.addEventListener('focusin', (event) => {

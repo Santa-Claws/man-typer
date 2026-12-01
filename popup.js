@@ -1,6 +1,8 @@
-import { DEFAULT_SETTINGS, normalizeSettings } from './src/typing-plan.js';
+import { normalizeSettings } from './src/typing-plan.js';
 
 const form = document.querySelector('#settings-form');
+const profile = document.querySelector('#profile');
+const humanLike = document.querySelector('#humanLike');
 const typoRate = document.querySelector('#typoRate');
 const typoRateValue = document.querySelector('#typoRateValue');
 const status = document.querySelector('#status');
@@ -9,26 +11,35 @@ const stopTypingButton = document.querySelector('#stopTyping');
 const typingStatus = document.querySelector('#typingStatus');
 
 const { settings = {} } = await chrome.storage.local.get('settings');
-populate(normalizeSettings({ ...DEFAULT_SETTINGS, ...settings }));
+populate(normalizeSettings(settings));
 const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
 updateTypingControls(false);
 if (activeTab?.id) {
-  const { running } = await chrome.runtime.sendMessage({ type: 'get-typing-state', tabId: activeTab.id });
-  updateTypingControls(running);
+  const { running, error } = await chrome.runtime.sendMessage({ type: 'get-typing-state', tabId: activeTab.id });
+  updateTypingControls(running, error);
 }
 
+profile.addEventListener('change', () => {
+  const preset = normalizeSettings({ profile: profile.value });
+  document.querySelector('#minDelayMs').value = preset.minDelayMs;
+  document.querySelector('#maxDelayMs').value = preset.maxDelayMs;
+  updateTimingControls();
+});
+humanLike.addEventListener('change', updateTimingControls);
 typoRate.addEventListener('input', updateTypoRateLabel);
 startTypingButton.addEventListener('click', () => controlTyping('start-typing'));
 stopTypingButton.addEventListener('click', () => controlTyping('stop-typing'));
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === 'typing-state' && message.tabId === activeTab?.id) {
-    updateTypingControls(message.running);
+    updateTypingControls(message.running, message.error);
   }
 });
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const next = normalizeSettings({
-    humanLike: document.querySelector('#humanLike').checked,
+    profile: profile.value,
+    seed: document.querySelector('#seed').value,
+    humanLike: humanLike.checked,
     typoRate: typoRate.value,
     minDelayMs: document.querySelector('#minDelayMs').value,
     maxDelayMs: document.querySelector('#maxDelayMs').value,
@@ -42,13 +53,24 @@ form.addEventListener('submit', async (event) => {
 });
 
 function populate(settings) {
-  document.querySelector('#humanLike').checked = settings.humanLike;
+  profile.value = settings.profile;
+  document.querySelector('#seed').value = settings.seed;
+  humanLike.checked = settings.humanLike;
   typoRate.value = settings.typoRate;
   document.querySelector('#minDelayMs').value = settings.minDelayMs;
   document.querySelector('#maxDelayMs').value = settings.maxDelayMs;
   document.querySelector('#correctionDelayMs').value = settings.correctionDelayMs;
   document.querySelector('#pauseIntensity').value = settings.pauseIntensity;
   updateTypoRateLabel();
+  updateTimingControls();
+}
+
+function updateTimingControls() {
+  humanLike.disabled = profile.value === 'steady';
+  const expressive = humanLike.checked && !humanLike.disabled;
+  typoRate.disabled = !expressive;
+  document.querySelector('#correctionDelayMs').disabled = !expressive;
+  document.querySelector('#pauseIntensity').disabled = !expressive;
 }
 
 function updateTypoRateLabel() {
@@ -63,20 +85,26 @@ async function controlTyping(type) {
   }
   try {
     const message = { type, tabId: activeTab.id };
-    if (type === 'start-typing') message.text = await navigator.clipboard.readText();
-    const { running } = await chrome.runtime.sendMessage(message);
-    updateTypingControls(running);
-    if (type === 'start-typing') window.close();
+    if (type === 'start-typing') {
+      message.text = await navigator.clipboard.readText();
+      if (!message.text) {
+        typingStatus.textContent = 'Copy some text first.';
+        return;
+      }
+    }
+    const { running, error } = await chrome.runtime.sendMessage(message);
+    updateTypingControls(running, error);
+    if (type === 'start-typing' && running) window.close();
   } catch (error) {
     console.warn('man-typer could not read the clipboard', error);
     typingStatus.textContent = 'Could not read the clipboard. Copy the text, then try again.';
   }
 }
 
-function updateTypingControls(running) {
+function updateTypingControls(running, error) {
   startTypingButton.disabled = running;
   stopTypingButton.disabled = !running;
   typingStatus.textContent = running
     ? 'Typing clipboard text in the focused field.'
-    : 'Focus a field, then start typing.';
+    : error || 'Focus a field, then start typing.';
 }

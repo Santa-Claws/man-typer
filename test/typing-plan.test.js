@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTypingPlan, normalizeSettings } from '../src/typing-plan.js';
+import { createTypingPlan, iterateTypingPlan, normalizeSettings } from '../src/typing-plan.js';
 
 function replay(actions) {
   let result = '';
@@ -32,11 +32,67 @@ test('the planner preserves whitespace and punctuation', () => {
 
 test('settings are clamped to safe ranges', () => {
   assert.deepEqual(normalizeSettings({ typoRate: 5, minDelayMs: -1, correctionDelayMs: 99999 }), {
+    profile: 'balanced',
     humanLike: true,
     typoRate: 0.4,
     correctionDelayMs: 3000,
     minDelayMs: 5,
-    maxDelayMs: 80,
+    maxDelayMs: 245,
     pauseIntensity: 1,
+    seed: '',
+  });
+});
+
+
+test('preserves complete graphemes and the original UTF-16 sequence', () => {
+  const units = ['e\u0301', '👩🏽‍💻', '🇨🇦', '1️⃣', '\r\n', 'अ', '\t', '\uD800', ' '];
+  const plan = createTypingPlan(units.join(''), { typoRate: 0.4 }, () => 0);
+  assert.deepEqual(plan.filter(action => action.type === 'insert').map(action => action.text), units);
+  assert.equal(replay(plan), units.join(''));
+  assert.deepEqual(createTypingPlan(''), []);
+});
+
+test('seed controls timing and corrections, including through the lazy API', () => {
+  const text = 'Alphabetical words with unmistakable rhythm. '.repeat(10);
+  const settings = { seed: 'selected 🎲', typoRate: 0.4 };
+  const plan = createTypingPlan(text, settings);
+  assert.deepEqual([...iterateTypingPlan(text, settings)], plan);
+  assert.notDeepEqual(createTypingPlan(text, { ...settings, seed: 'different' }), plan);
+  assert.ok(plan.some(action => action.type === 'backspace'));
+  assert.equal(replay(plan), text);
+  for (const type of [0, 0.1, 0.2, 0.35, 0.7, 0.99]) {
+    const original = 'Cafe\u0301 XYZ testing ñandú 👩‍💻. one two three!';
+    assert.equal(replay(createTypingPlan(original, settings, () => type)), original);
+  }
+});
+
+test('steady produces fixed spacing without corrections or structural pauses', () => {
+  const text = 'One! Two\r\n\r\nThree.';
+  const plan = createTypingPlan(text, { profile: 'steady', typoRate: 0.4, minDelayMs: 50, maxDelayMs: 60 }, () => {
+    assert.fail('steady must not sample randomness');
+  });
+  assert.equal(replay(plan), text);
+  assert.deepEqual(plan.filter(action => action.type === 'pause').map(action => action.durationMs), Array(15).fill(55));
+  assert.equal(plan.at(-1).type, 'insert');
+});
+
+test('boundary costs occur once before the next visible text', () => {
+  const plan = createTypingPlan('3.14,  a?!” b\r\n\r\nc。次', { minDelayMs: 10, maxDelayMs: 10, seed: 0 });
+  const enriched = plan.flatMap((action, index) =>
+    action.type === 'pause' && action.durationMs > 10 ? [[plan[index + 1].text, action.durationMs]] : [],
+  );
+  assert.deepEqual(enriched, [['a', 75], ['b', 170], ['c', 310], ['次', 170]]);
+  const flat = createTypingPlan('a. b', { humanLike: false, minDelayMs: 10, maxDelayMs: 10 });
+  assert.deepEqual(flat.filter(action => action.type === 'pause').map(action => action.durationMs), [10, 10, 10]);
+});
+
+test('preserves saved speed and typo values and normalizes invalid values', () => {
+  const settings = normalizeSettings({
+    profile: 'unknown', minDelayMs: 80, maxDelayMs: 35, typoRate: 0.06,
+    correctionDelayMs: '', pauseIntensity: NaN, seed: 0,
+  });
+  assert.deepEqual(settings, {
+    profile: 'balanced', humanLike: true, minDelayMs: 35, maxDelayMs: 80,
+    typoRate: 0.06, correctionDelayMs: 450, pauseIntensity: 1, seed: '0',
   });
 });
