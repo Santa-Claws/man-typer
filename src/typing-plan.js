@@ -35,7 +35,7 @@ export function* iterateTypingPlan(text, rawSettings = {}, random) {
 function* planEdits(text, settings, random) {
   const expressive = settings.humanLike && settings.profile !== 'steady';
   const allowCorrections = expressive && settings.typoRate > 0;
-  const allowPreviews = expressive && settings.previewWordChanges;
+  const allowPreviews = expressive && settings.previewRate > 0;
   if (!allowCorrections && !allowPreviews) {
     yield* inserts(segmentText(text));
     return;
@@ -45,7 +45,7 @@ function* planEdits(text, settings, random) {
     const original = word ? units.join('') : '';
     const preview = allowPreviews && previousUnit === ' ' ? wordPreview(original) : null;
     previousUnit = units.at(-1);
-    if (preview && random() < 0.18) {
+    if (preview && random() < settings.previewRate) {
       yield* inserts(preview);
       yield { type: 'pause', durationMs: randomInt(450, 1100, random) };
       yield { type: 'backspace', count: preview.length };

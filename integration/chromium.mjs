@@ -112,7 +112,9 @@ try {
     profile.dispatchEvent(new Event('change'));
     document.querySelector('#seed').value = 'popup seed';
     document.querySelector('#extendedSentencePauses').checked = true;
-    document.querySelector('#previewWordChanges').checked = true;
+    const previewRate = document.querySelector('#previewRate');
+    previewRate.value = '0.65';
+    previewRate.dispatchEvent(new Event('input'));
     document.querySelector('#settings-form').requestSubmit();
   })()`);
   await until(() => evaluate(popup, 'document.querySelector("#status").textContent === "Saved."'), 'settings save');
@@ -121,8 +123,9 @@ try {
   assert.equal(saved.profile, 'steady');
   assert.equal(saved.minDelayMs, 120);
   assert.equal(saved.extendedSentencePauses, true);
-  assert.equal(saved.previewWordChanges, true);
-  assert.equal(await evaluate(popup, 'document.querySelector("#previewWordChanges").disabled'), true);
+  assert.equal(saved.previewRate, 0.65);
+  assert.equal(await evaluate(popup, 'document.querySelector("#previewRateValue").value'), '65%');
+  assert.equal(await evaluate(popup, 'document.querySelector("#previewRate").disabled'), true);
   assert.equal(await evaluate(popup, 'document.querySelector("#typoRate").disabled'), true);
   await control('Target.activateTarget', { targetId: page.id });
   const tabId = await evaluate(popup, 'chrome.tabs.query({active: true, currentWindow: true}).then(tabs => tabs[0].id)');
@@ -167,7 +170,7 @@ try {
 
   const previewText = 'An abundant test. Next.';
   await configure({
-    seed: '52', minDelayMs: 5, maxDelayMs: 5, previewWordChanges: true, extendedSentencePauses: true,
+    seed: '52', minDelayMs: 5, maxDelayMs: 5, previewRate: 0.18, extendedSentencePauses: true,
   });
   await evaluate(tab, 'document.querySelector("textarea").value = ""');
   await send('start-typing', previewText);

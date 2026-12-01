@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   maxDelayMs: PROFILES.balanced.max,
   pauseIntensity: 1,
   extendedSentencePauses: false,
-  previewWordChanges: false,
+  previewRate: 0,
   seed: '',
 });
 
@@ -24,6 +24,7 @@ export function normalizeSettings(settings = {}) {
   const preset = PROFILES[profile];
   const min = numberSetting(settings.minDelayMs, preset.min, 5, 1000, Math.round);
   const max = numberSetting(settings.maxDelayMs, preset.max, 5, 1000, Math.round);
+  const savedPreviewRate = settings.previewWordChanges === true ? 0.18 : DEFAULT_SETTINGS.previewRate;
   return {
     profile,
     humanLike: Boolean(settings.humanLike ?? DEFAULT_SETTINGS.humanLike),
@@ -33,7 +34,7 @@ export function normalizeSettings(settings = {}) {
     maxDelayMs: Math.max(min, max),
     pauseIntensity: numberSetting(settings.pauseIntensity, DEFAULT_SETTINGS.pauseIntensity, 0, 3),
     extendedSentencePauses: settings.extendedSentencePauses === true,
-    previewWordChanges: settings.previewWordChanges === true,
+    previewRate: numberSetting(settings.previewRate, savedPreviewRate, 0, 1),
     seed: typeof settings.seed === 'string' || Number.isFinite(settings.seed) ? String(settings.seed) : '',
   };
 }

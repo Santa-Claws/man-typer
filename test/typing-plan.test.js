@@ -41,7 +41,7 @@ test('settings are clamped to safe ranges', () => {
     maxDelayMs: 245,
     pauseIntensity: 1,
     extendedSentencePauses: false,
-    previewWordChanges: false,
+    previewRate: 0,
     seed: '',
   });
 });
@@ -97,7 +97,7 @@ test('preserves saved speed and typo values and normalizes invalid values', () =
   assert.deepEqual(settings, {
     profile: 'balanced', humanLike: true, minDelayMs: 35, maxDelayMs: 80,
     typoRate: 0.06, correctionDelayMs: 450, pauseIntensity: 1,
-    extendedSentencePauses: false, previewWordChanges: false, seed: '0',
+    extendedSentencePauses: false, previewRate: 0, seed: '0',
   });
 });
 
@@ -116,7 +116,7 @@ test('extended rests apply to sentence boundaries once, including before a new p
 
 test('a preview types the substitute, waits, and erases it before restoring the source', () => {
   const text = 'A quick test. A Quiet room. A QUICK check. café 👩🏽‍💻';
-  const settings = { previewWordChanges: true, minDelayMs: 5, maxDelayMs: 5 };
+  const settings = { previewRate: 0.18, minDelayMs: 5, maxDelayMs: 5 };
   const plan = createTypingPlan(text, settings, () => 0);
   const previews = plan.flatMap((action, index) => {
     if (action.type !== 'backspace') return [];
@@ -129,7 +129,7 @@ test('a preview types the substitute, waits, and erases it before restoring the 
 
 test('opt-in effects are reproducible and steady ignores them', () => {
   const text = 'A quick test. A Quiet room! A simple check. Καλημέρα. 🇨🇦';
-  const settings = { extendedSentencePauses: true, previewWordChanges: true, typoRate: 0.4 };
+  const settings = { extendedSentencePauses: true, previewRate: 0.18, typoRate: 0.4 };
   for (let seed = 0; seed < 32; seed += 1) {
     const seeded = { ...settings, seed };
     const plan = createTypingPlan(text, seeded);
@@ -144,7 +144,7 @@ test('opt-in effects are reproducible and steady ignores them', () => {
 
 
 test('every bundled substitute restores both lowercase and initial-capital source words', () => {
-  const settings = { previewWordChanges: true, minDelayMs: 5, maxDelayMs: 5 };
+  const settings = { previewRate: 0.18, minDelayMs: 5, maxDelayMs: 5 };
   const entries = Object.entries(WORD_PREVIEWS);
   assert.ok(entries.length >= 800);
   const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
@@ -164,4 +164,24 @@ test('every bundled substitute restores both lowercase and initial-capital sourc
   }
   assert.equal(wordPreview('QUICK'), null);
   assert.equal(wordPreview('constructor'), null);
+});
+
+
+test('preview rate clamps to the slider range and preserves saved preview settings', () => {
+  assert.equal(normalizeSettings({}).previewRate, 0);
+  assert.equal(normalizeSettings({ previewWordChanges: true }).previewRate, 0.18);
+  assert.equal(normalizeSettings({ previewWordChanges: false }).previewRate, 0);
+  assert.equal(normalizeSettings({ previewWordChanges: true, previewRate: '0' }).previewRate, 0);
+  assert.equal(normalizeSettings({ previewRate: -1 }).previewRate, 0);
+  assert.equal(normalizeSettings({ previewRate: 2 }).previewRate, 1);
+});
+
+test('preview rate controls the probability independently of the typo rate', () => {
+  const text = 'A quick test.';
+  const hasPreview = (previewRate, draw) => createTypingPlan(text, { previewRate }, () => draw)
+    .some(action => action.type === 'backspace');
+  assert.equal(hasPreview(0, 0), false);
+  assert.equal(hasPreview(0.6, 0.59), true);
+  assert.equal(hasPreview(0.6, 0.6), false);
+  assert.equal(hasPreview(1, 0.99), true);
 });

@@ -3,7 +3,8 @@ import { normalizeSettings } from './src/typing-plan.js';
 const form = document.querySelector('#settings-form');
 const profile = document.querySelector('#profile');
 const extendedSentencePauses = document.querySelector('#extendedSentencePauses');
-const previewWordChanges = document.querySelector('#previewWordChanges');
+const previewRate = document.querySelector('#previewRate');
+const previewRateValue = document.querySelector('#previewRateValue');
 const humanLike = document.querySelector('#humanLike');
 const typoRate = document.querySelector('#typoRate');
 const typoRateValue = document.querySelector('#typoRateValue');
@@ -28,7 +29,8 @@ profile.addEventListener('change', () => {
   updateTimingControls();
 });
 humanLike.addEventListener('change', updateTimingControls);
-typoRate.addEventListener('input', updateTypoRateLabel);
+typoRate.addEventListener('input', () => updateRateLabel(typoRate, typoRateValue));
+previewRate.addEventListener('input', () => updateRateLabel(previewRate, previewRateValue));
 startTypingButton.addEventListener('click', () => controlTyping('start-typing'));
 stopTypingButton.addEventListener('click', () => controlTyping('stop-typing'));
 chrome.runtime.onMessage.addListener((message) => {
@@ -43,7 +45,7 @@ form.addEventListener('submit', async (event) => {
     seed: document.querySelector('#seed').value,
     humanLike: humanLike.checked,
     extendedSentencePauses: extendedSentencePauses.checked,
-    previewWordChanges: previewWordChanges.checked,
+    previewRate: previewRate.value,
     typoRate: typoRate.value,
     minDelayMs: document.querySelector('#minDelayMs').value,
     maxDelayMs: document.querySelector('#maxDelayMs').value,
@@ -61,13 +63,14 @@ function populate(settings) {
   document.querySelector('#seed').value = settings.seed;
   humanLike.checked = settings.humanLike;
   extendedSentencePauses.checked = settings.extendedSentencePauses;
-  previewWordChanges.checked = settings.previewWordChanges;
+  previewRate.value = settings.previewRate;
   typoRate.value = settings.typoRate;
   document.querySelector('#minDelayMs').value = settings.minDelayMs;
   document.querySelector('#maxDelayMs').value = settings.maxDelayMs;
   document.querySelector('#correctionDelayMs').value = settings.correctionDelayMs;
   document.querySelector('#pauseIntensity').value = settings.pauseIntensity;
-  updateTypoRateLabel();
+  updateRateLabel(typoRate, typoRateValue);
+  updateRateLabel(previewRate, previewRateValue);
   updateTimingControls();
 }
 
@@ -76,14 +79,15 @@ function updateTimingControls() {
   const expressive = humanLike.checked && !humanLike.disabled;
   typoRate.disabled = !expressive;
   extendedSentencePauses.disabled = !expressive;
-  previewWordChanges.disabled = !expressive;
+  previewRate.disabled = !expressive;
   document.querySelector('#correctionDelayMs').disabled = !expressive;
   document.querySelector('#pauseIntensity').disabled = !expressive;
 }
 
-function updateTypoRateLabel() {
-  typoRateValue.value = `${Math.round(Number(typoRate.value) * 100)}%`;
-  typoRateValue.textContent = typoRateValue.value;
+function updateRateLabel(input, output) {
+  const percentage = `${Math.round(Number(input.value) * 100)}%`;
+  output.value = percentage;
+  input.setAttribute('aria-valuetext', percentage);
 }
 
 async function controlTyping(type) {
