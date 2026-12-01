@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   minDelayMs: PROFILES.balanced.min,
   maxDelayMs: PROFILES.balanced.max,
   pauseIntensity: 1,
+  extendedSentencePauses: false,
+  previewWordChanges: false,
   seed: '',
 });
 
@@ -30,6 +32,8 @@ export function normalizeSettings(settings = {}) {
     minDelayMs: Math.min(min, max),
     maxDelayMs: Math.max(min, max),
     pauseIntensity: numberSetting(settings.pauseIntensity, DEFAULT_SETTINGS.pauseIntensity, 0, 3),
+    extendedSentencePauses: settings.extendedSentencePauses === true,
+    previewWordChanges: settings.previewWordChanges === true,
     seed: typeof settings.seed === 'string' || Number.isFinite(settings.seed) ? String(settings.seed) : '',
   };
 }
@@ -66,6 +70,9 @@ export function createRhythm(settings, random) {
     const noise = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     tempo = tempo === undefined ? noise : persistence * tempo + innovation * noise;
     const fraction = 1 / (1 + Math.exp(-(center + spread * tempo)));
-    return Math.round(minDelayMs + span * fraction + boundary * pauseIntensity);
+    const extended = settings.extendedSentencePauses && pauseIntensity > 0 && boundary?.sentence && random() < 0.35
+      ? 900 + Math.floor(random() * 1201)
+      : 0;
+    return Math.round(minDelayMs + span * fraction + (boundary?.pauseMs ?? 0) * pauseIntensity) + extended;
   };
 }

@@ -39,6 +39,8 @@ test('settings are clamped to safe ranges', () => {
     minDelayMs: 5,
     maxDelayMs: 245,
     pauseIntensity: 1,
+    extendedSentencePauses: false,
+    previewWordChanges: false,
     seed: '',
   });
 });
@@ -93,6 +95,48 @@ test('preserves saved speed and typo values and normalizes invalid values', () =
   });
   assert.deepEqual(settings, {
     profile: 'balanced', humanLike: true, minDelayMs: 35, maxDelayMs: 80,
-    typoRate: 0.06, correctionDelayMs: 450, pauseIntensity: 1, seed: '0',
+    typoRate: 0.06, correctionDelayMs: 450, pauseIntensity: 1,
+    extendedSentencePauses: false, previewWordChanges: false, seed: '0',
   });
+});
+
+test('extended rests apply to sentence boundaries once, including before a new paragraph', () => {
+  const text = '3.14, a?!” b\r\n\r\nc。次.\nDone.';
+  const settings = { minDelayMs: 10, maxDelayMs: 10, extendedSentencePauses: true };
+  const plan = createTypingPlan(text, settings, () => 0);
+  const rests = plan.flatMap((action, index) =>
+    action.durationMs >= 900 ? [[plan[index + 1].text, action.durationMs]] : [],
+  );
+  assert.deepEqual(rests, [['b', 1070], ['次', 1070], ['D', 1085]]);
+  assert.equal(replay(plan), text);
+  assert.equal(createTypingPlan(text, { ...settings, pauseIntensity: 0 }, () => 0)
+    .some(action => action.durationMs > 10), false);
+});
+
+test('a preview types the substitute, waits, and erases it before restoring the source', () => {
+  const text = 'A quick test. A Quiet room. A QUICK check. café 👩🏽‍💻';
+  const settings = { previewWordChanges: true, minDelayMs: 5, maxDelayMs: 5 };
+  const plan = createTypingPlan(text, settings, () => 0);
+  const previews = plan.flatMap((action, index) => {
+    if (action.type !== 'backspace') return [];
+    assert.equal(plan[index - 1].durationMs, 450);
+    return [replay(plan.slice(0, index)).slice(-action.count)];
+  });
+  assert.deepEqual(previews, ['rapid', 'Calm']);
+  assert.equal(replay(plan), text);
+});
+
+test('opt-in effects are reproducible and steady ignores them', () => {
+  const text = 'A quick test. A Quiet room! A simple check. Καλημέρα. 🇨🇦';
+  const settings = { extendedSentencePauses: true, previewWordChanges: true, typoRate: 0.4 };
+  for (let seed = 0; seed < 32; seed += 1) {
+    const seeded = { ...settings, seed };
+    const plan = createTypingPlan(text, seeded);
+    assert.deepEqual(createTypingPlan(text, seeded), plan);
+    assert.equal(replay(plan), text);
+  }
+  assert.deepEqual(
+    createTypingPlan(text, { ...settings, profile: 'steady' }, () => 0),
+    createTypingPlan(text, { profile: 'steady' }),
+  );
 });

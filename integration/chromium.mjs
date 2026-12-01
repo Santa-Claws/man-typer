@@ -111,6 +111,8 @@ try {
     profile.value = 'steady';
     profile.dispatchEvent(new Event('change'));
     document.querySelector('#seed').value = 'popup seed';
+    document.querySelector('#extendedSentencePauses').checked = true;
+    document.querySelector('#previewWordChanges').checked = true;
     document.querySelector('#settings-form').requestSubmit();
   })()`);
   await until(() => evaluate(popup, 'document.querySelector("#status").textContent === "Saved."'), 'settings save');
@@ -118,6 +120,9 @@ try {
   assert.equal(saved.seed, 'popup seed');
   assert.equal(saved.profile, 'steady');
   assert.equal(saved.minDelayMs, 120);
+  assert.equal(saved.extendedSentencePauses, true);
+  assert.equal(saved.previewWordChanges, true);
+  assert.equal(await evaluate(popup, 'document.querySelector("#previewWordChanges").disabled'), true);
   assert.equal(await evaluate(popup, 'document.querySelector("#typoRate").disabled'), true);
   await control('Target.activateTarget', { targetId: page.id });
   const tabId = await evaluate(popup, 'chrome.tabs.query({active: true, currentWindow: true}).then(tabs => tabs[0].id)');
@@ -160,6 +165,19 @@ try {
   assert.equal((await finish()).error, undefined);
   assert.equal(await value(), 'line 1\nline 2');
 
+  const previewText = 'A quick test. Next.';
+  await configure({
+    seed: '0', minDelayMs: 5, maxDelayMs: 5, previewWordChanges: true, extendedSentencePauses: true,
+  });
+  await evaluate(tab, 'document.querySelector("textarea").value = ""');
+  await send('start-typing', previewText);
+  await until(async () => (await value()) === 'A rapid', 'temporary substitute');
+  await until(async () => (await value()) === 'A quick test. ', 'restored word and pending sentence pause');
+  const pauseObservedAt = performance.now();
+  assert.equal((await finish()).error, undefined);
+  assert.ok(performance.now() - pauseObservedAt >= 1400, 'next sentence should wait through the extended pause');
+  assert.equal(await value(), previewText);
+
   await evaluate(tab, 'document.querySelector("textarea").remove()');
   await send('start-typing', 'no target');
   assert.match((await finish()).error, /Focus an editable field/);
@@ -168,7 +186,7 @@ try {
   await send('start-typing', 'Embedded 👩🏽‍💻');
   assert.equal((await finish()).error, undefined);
   assert.equal(await evaluate(tab, 'document.querySelector("iframe").contentDocument.querySelector("textarea").value'), 'Embedded 👩🏽‍💻');
-  console.log('Chromium integration passed: settings, focus, Unicode, correction, cancellation, restart, CRLF normalization, missing target and embedded editor.');
+  console.log('Chromium integration passed: settings, focus, Unicode, correction, cancellation, restart, CRLF normalization, missing target, embedded editor, sentence pauses and temporary word changes.');
 } finally {
   sockets.forEach(socket => socket.close());
   if (browser.pid && browser.exitCode === null && browser.signalCode === null) {

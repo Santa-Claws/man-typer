@@ -2,6 +2,8 @@ import { normalizeSettings } from './src/typing-plan.js';
 
 const form = document.querySelector('#settings-form');
 const profile = document.querySelector('#profile');
+const extendedSentencePauses = document.querySelector('#extendedSentencePauses');
+const previewWordChanges = document.querySelector('#previewWordChanges');
 const humanLike = document.querySelector('#humanLike');
 const typoRate = document.querySelector('#typoRate');
 const typoRateValue = document.querySelector('#typoRateValue');
@@ -40,6 +42,8 @@ form.addEventListener('submit', async (event) => {
     profile: profile.value,
     seed: document.querySelector('#seed').value,
     humanLike: humanLike.checked,
+    extendedSentencePauses: extendedSentencePauses.checked,
+    previewWordChanges: previewWordChanges.checked,
     typoRate: typoRate.value,
     minDelayMs: document.querySelector('#minDelayMs').value,
     maxDelayMs: document.querySelector('#maxDelayMs').value,
@@ -56,6 +60,8 @@ function populate(settings) {
   profile.value = settings.profile;
   document.querySelector('#seed').value = settings.seed;
   humanLike.checked = settings.humanLike;
+  extendedSentencePauses.checked = settings.extendedSentencePauses;
+  previewWordChanges.checked = settings.previewWordChanges;
   typoRate.value = settings.typoRate;
   document.querySelector('#minDelayMs').value = settings.minDelayMs;
   document.querySelector('#maxDelayMs').value = settings.maxDelayMs;
@@ -69,6 +75,8 @@ function updateTimingControls() {
   humanLike.disabled = profile.value === 'steady';
   const expressive = humanLike.checked && !humanLike.disabled;
   typoRate.disabled = !expressive;
+  extendedSentencePauses.disabled = !expressive;
+  previewWordChanges.disabled = !expressive;
   document.querySelector('#correctionDelayMs').disabled = !expressive;
   document.querySelector('#pauseIntensity').disabled = !expressive;
 }

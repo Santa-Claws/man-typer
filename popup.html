@@ -28,6 +28,9 @@
         <label>Typing speed <span class="pair"><input id="minDelayMs" aria-label="Minimum base interval in milliseconds" type="number" min="5" max="1000">–<input id="maxDelayMs" aria-label="Maximum base interval in milliseconds" type="number" min="5" max="1000"> ms</span></label>
         <label>Correction delay <span class="pair"><input id="correctionDelayMs" type="number" min="50" max="3000"> ms</span></label>
         <label>Pause intensity <select id="pauseIntensity"><option value="0">None</option><option value="0.5">Light</option><option value="1">Normal</option><option value="2">Pronounced</option><option value="3">Very pronounced</option></select></label>
+        <label class="switch-row"><span>Occasional long sentence pauses</span><input id="extendedSentencePauses" type="checkbox"></label>
+        <label class="switch-row"><span>Preview temporary word changes</span><input id="previewWordChanges" type="checkbox" aria-describedby="previewHint"></label>
+        <p class="intro setting-hint" id="previewHint">Briefly types a substitute, then restores the clipboard word. Stopping mid-edit can leave the substitute visible.</p>
         <label>Repeatable timing seed (optional)<input id="seed" type="text" autocomplete="off" spellcheck="false"></label>
         <button type="submit">Save settings</button>
         <p id="status" role="status"></p>

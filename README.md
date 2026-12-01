@@ -35,6 +35,8 @@ This extension works in **Google Chrome** and **Microsoft Edge**. You do not nee
 - **Deliberate** uses a slower pace with similar structural pauses.
 - **Steady** uses a fixed interval with no corrections or extra pauses.
 - **Repeatable timing seed** reproduces the planned timing and any corrections for the same text and settings.
+- **Occasional long sentence pauses** adds a longer wait between some sentences.
+- **Preview temporary word changes** briefly shows a substitute for some English words and then restores the clipboard word. Stop can leave a preview visible.
 - **Typo rate** defaults to zero on new installs. With corrections enabled, Man-Typer briefly enters an altered ASCII word and corrects its suffix.
 
 Select a profile, adjust its delay bounds if desired, then click **Save settings**. Clipboard text and settings stay in the browser. If you stop partway through, the destination keeps the edits already sent.

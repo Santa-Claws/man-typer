@@ -1,6 +1,7 @@
 const graphemes = new Intl.Segmenter('und', { granularity: 'grapheme' });
 const wordUnit = /^[\p{L}\p{N}]/u;
 const apostrophe = /^['’]$/u;
+const sentencePauseMs = 160;
 const closing = /^[\p{Pe}\p{Pf}"']/u;
 
 export function* segmentText(text) {
@@ -43,27 +44,27 @@ export function createBoundaryTracker() {
     if (/^\s+$/u.test(unit)) {
       if (/[\r\n\u2028\u2029]/u.test(unit)) lineBreaks += 1;
       pending = Math.max(pending, punctuation, lineBreaks > 1 ? 300 : lineBreaks ? 175 : 20);
-      return 0;
+      return null;
     }
     if (!lineBreaks && /^[。！？؟]/u.test(unit)) {
-      punctuation = 160;
+      punctuation = sentencePauseMs;
       pending = Math.max(pending, punctuation);
       unspacedSentence = true;
-      return 0;
+      return null;
     }
-    if (unspacedSentence && closing.test(unit) && !lineBreaks) return 0;
-    const pause = pending;
+    if (unspacedSentence && closing.test(unit) && !lineBreaks) return null;
+    const boundary = pending ? { pauseMs: pending, sentence: punctuation === sentencePauseMs } : null;
     if (pending) punctuation = 0;
     pending = 0;
     lineBreaks = 0;
     unspacedSentence = false;
     if (/^[.!?…]/u.test(unit)) {
-      punctuation = 160;
+      punctuation = sentencePauseMs;
     } else if (/^[,;:、，；：]/u.test(unit)) {
       punctuation = Math.max(punctuation, 65);
     } else if (!closing.test(unit)) {
       punctuation = 0;
     }
-    return pause;
+    return boundary;
   };
 }

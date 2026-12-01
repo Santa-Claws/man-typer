@@ -10,6 +10,13 @@ const KEY_NEIGHBORS = {
   t: 'ryfg', u: 'yihj', v: 'cfgb', w: 'qase', x: 'zsdc', y: 'tugh', z: 'asx',
 };
 
+// Local English examples for previewing a temporary substitution.
+const WORD_PREVIEWS = new Map(Object.entries({
+  begin: 'start', calm: 'quiet', clear: 'plain', close: 'shut',
+  finish: 'complete', help: 'assist', large: 'big', quick: 'rapid',
+  quiet: 'calm', small: 'little', start: 'begin', simple: 'straightforward',
+}));
+
 export function createTypingPlan(text, rawSettings = {}, random) {
   return [...iterateTypingPlan(text, rawSettings, random)];
 }
@@ -32,14 +39,26 @@ export function* iterateTypingPlan(text, rawSettings = {}, random) {
 }
 
 function* planEdits(text, settings, random) {
-  const allowCorrections = settings.humanLike && settings.profile !== 'steady' && settings.typoRate > 0;
-  if (!allowCorrections) {
+  const expressive = settings.humanLike && settings.profile !== 'steady';
+  const allowCorrections = expressive && settings.typoRate > 0;
+  const allowPreviews = expressive && settings.previewWordChanges;
+  if (!allowCorrections && !allowPreviews) {
     yield* inserts(segmentText(text));
     return;
   }
+  let previousUnit;
   for (const { units, word } of analyzeText(text)) {
     const original = word ? units.join('') : '';
-    const mistake = /^[A-Za-z]{3,}$/.test(original) && random() < settings.typoRate
+    const preview = allowPreviews && previousUnit === ' ' ? wordPreview(original) : null;
+    previousUnit = units.at(-1);
+    if (preview && random() < 0.18) {
+      yield* inserts(preview);
+      yield { type: 'pause', durationMs: randomInt(450, 1100, random) };
+      yield { type: 'backspace', count: preview.length };
+      yield* inserts(units);
+      continue;
+    }
+    const mistake = allowCorrections && /^[A-Za-z]{3,}$/.test(original) && random() < settings.typoRate
       ? makeMistake(original, random)
       : null;
     let prefix = 0;
@@ -56,6 +75,14 @@ function* planEdits(text, settings, random) {
     }
     yield* inserts(units.slice(prefix));
   }
+}
+
+function wordPreview(original) {
+  const replacement = WORD_PREVIEWS.get(original.toLowerCase());
+  if (!replacement) return null;
+  if (/^[a-z]+$/.test(original)) return replacement;
+  if (/^[A-Z][a-z]+$/.test(original)) return replacement[0].toUpperCase() + replacement.slice(1);
+  return null;
 }
 
 function* inserts(units) {
